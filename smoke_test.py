@@ -1,0 +1,54 @@
+"""Simulate local midnight without changing the device clock."""
+from datetime import datetime
+from pathlib import Path
+import sys
+from playwright.sync_api import sync_playwright
+
+url = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).with_name("index.html").resolve().as_uri()
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(channel="chrome")
+    page = browser.new_page(viewport={"width": 1366, "height": 768})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
+    page.clock.install(time=datetime.fromisoformat("2026-12-31T09:59:55+00:00"))
+    page.goto(url)
+    page.wait_for_selector("#city:not(:empty)", timeout=5000)
+
+    def set_time(utc):
+        page.clock.set_fixed_time(datetime.fromisoformat(utc + "+00:00"))
+        page.wait_for_function("time => document.getElementById('clock').textContent === time",
+                               arg=utc[11:19], timeout=3000)
+
+    for utc, city in [
+        ("2026-12-31T09:59:58", "Kiritimati"),
+        ("2026-12-31T10:14:58", "Waitangi"),
+        ("2026-12-31T13:59:58", "Brisbane"),
+        ("2026-12-31T18:14:58", "Kathmandu"),
+        ("2026-12-31T23:59:58", "London"),
+        ("2027-01-01T10:59:58", "Pago Pago"),
+    ]:
+        set_time(utc)
+        assert page.inner_text("#city") == city, utc
+        assert page.inner_text("#countdown") == "00:00:02", utc
+
+    set_time("2026-12-31T23:00:00.780")
+    assert page.evaluate("celebrating.some(c => c.name === 'Amsterdam')")
+    assert page.evaluate("sparks.getImageData(0,0,w,h).data.some(x => x > 100)")
+    for utc in ["2026-12-31T23:05:01", "2027-04-04T00:00:01"]:
+        set_time(utc)
+        assert page.evaluate("celebrating.length === 0")
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.click("#play")
+    page.click("#pause")
+    page.locator("#seek").press("Home")
+    page.locator("#seek").press("ArrowRight")
+    page.click("#pause")
+    page.locator("#seek").press("End")
+    page.wait_for_selector("#play:visible", timeout=3000)
+    assert page.evaluate("replay === null && following")
+    assert not errors, errors
+    browser.close()
+    print("Midnight, fireworks, and replay checks passed.")

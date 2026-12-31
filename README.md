@@ -21,3 +21,7 @@ npx --yes mapshaper@0.8.40 combined-with-oceans.json -simplify dp interval=7000 
 npx --yes mapshaper@0.8.40 ne_50m_admin_0_countries.shp -simplify dp interval=8500 -filter-fields ISO_A3 -o format=topojson quantization=36001 countries.json
 uv run --with shapely==2.2.0 --with pyshp==3.2.1 /path/to/dateline/build_map.py
 ```
+
+## Verification
+
+With Chrome installed, run `uv run --with playwright smoke_test.py` from the checkout. Append the published URL to test Pages instead. The test sets a simulated clock in a temporary browser, checks the countdown across six offsets and the five-minute fireworks window, and exercises replay controls at phone width.
