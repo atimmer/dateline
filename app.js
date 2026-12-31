@@ -83,6 +83,7 @@ const featured = [
   ["Anchorage", "America/Anchorage"],
   ["Honolulu", "Pacific/Honolulu"],
   ["Auckland", "Pacific/Auckland"],
+  ["Nuku'alofa", "Pacific/Tongatapu", "Tonga"],
   ["Brisbane", "Australia/Brisbane"],
   ["Dubai", "Asia/Dubai"],
   ["Amsterdam", "Europe/Amsterdam"],
@@ -109,7 +110,9 @@ const featured = [
   ["Kiritimati", "Pacific/Kiritimati"],
   ["Pago Pago", "Pacific/Pago_Pago"],
 ];
-const priority = new Map(featured.map(([name, zone], i) => [zone + "/" + name, i]));
+const priority = new Map(
+  featured.map(([name, zone, label = name], order) => [zone + "/" + name, { order, label }]),
+);
 const fallback = {
   "America/Coyhaique": "America/Punta_Arenas",
   "America/Ciudad_Juarez": "America/Denver",
@@ -138,7 +141,9 @@ const cities = zones
       lat,
       name,
       zone,
-      order: priority.get(zone.name + "/" + name) ?? 100 + rank,
+      order: 100 + rank,
+      label: name,
+      ...priority.get(zone.name + "/" + name),
     })),
   )
   .sort((a, b) => a.order - b.order);
@@ -246,9 +251,13 @@ function boundary() {
       for (const p of points) line.lineTo(...p);
       continue;
     }
-    const differs = (lon) =>
-      Math.abs(left.offset - (lon * hour) / 15) < 12 * hour &&
-      left.date !== Math.floor((now + (lon * hour) / 15) / day);
+    // Islands like Tonga use the next calendar day across the 180° seam.
+    // Compare with solar midnight on the same side of the date line.
+    const differs = (lon) => {
+      const solar = (lon * hour) / 15;
+      const offset = solar + Math.round((left.offset - solar) / day) * day;
+      return left.date !== Math.floor((now + offset) / day);
+    };
     for (let i = 1; i < points.length; i++) {
       const [x, y] = points[i - 1],
         [xx, yy] = points[i];
@@ -314,27 +323,36 @@ function drawLabels() {
   const compact = w <= 760;
   ctx.font = (compact ? "500 12px" : "500 13px") + ' -apple-system, "Helvetica Neue", Arial, sans-serif';
   ctx.textBaseline = "middle";
-  const list = [next, ...cities.slice(0, zoom > 1.8 ? cities.length : compact ? 26 : 19)];
+  const list = [next, ...cities.slice(0, zoom > 1.8 ? cities.length : compact ? 27 : 20)];
   for (const city of list) {
     const x = xFor(city.lon),
       y = yFor(city.lat);
     if (y < h * 0.183 || y > h * (compact ? 0.74 : 0.855) || x < 10 || x > w - 10) continue;
-    const label = city.name,
+    const label = zoom > 1.8 && city.label !== city.name ? city.name + ", " + city.label : city.label,
       tw = ctx.measureText(label).width;
-    const toLeft = x + tw + 24 > w || (x < midX && x + tw + 16 > midX);
-    const tx = toLeft ? x - tw - 10 : x + 10;
-    const l = Math.min(x - 5, tx),
-      r = Math.max(x + 5, tx + tw);
-    if (
-      l < 6 ||
-      r > w - 6 ||
-      (r > w - (compact ? 55 : w * 0.03 + 54) && Math.abs(y - h * (compact ? 0.6 : 0.5)) < 80)
-    )
-      continue;
-    if (placed.some((p) => Math.abs(p.y - y) < (zoom > 1.8 ? 34 : 52) && p.l < r + 26 && p.r > l - 26))
-      continue;
-    placed.push({ l, r, y });
     const active = city === next;
+    const left = x - tw - 10,
+      right = x + 10;
+    const preferLeft = x < midX && (active || x + tw + 16 > midX);
+    const positions = preferLeft ? [left, right] : [right, left];
+    const placement = positions
+      .map((tx) => ({
+        tx,
+        l: Math.min(x - 5, tx),
+        r: Math.max(x + 5, tx + tw),
+        y,
+      }))
+      .find(({ l, r }) => {
+        if (l < 6 || r > w - 6) return false;
+        if (r > w - (compact ? 55 : w * 0.03 + 54) && Math.abs(y - h * (compact ? 0.6 : 0.5)) < 80)
+          return false;
+        return !placed.some(
+          (p) => Math.abs(p.y - y) < (zoom > 1.8 ? 34 : 52) && p.l < r + 12 && p.r > l - 12,
+        );
+      });
+    if (!placement) continue;
+    const { tx } = placement;
+    placed.push(placement);
     ctx.beginPath();
     ctx.arc(x, y, active ? 6 : 3, 0, Math.PI * 2);
     ctx.strokeStyle = active ? "#ff6365" : "#08101d";
@@ -606,5 +624,20 @@ function frame(t) {
 let lastDrawTime = -1;
 photo.onload = () => (dirty = true);
 window.addEventListener("resize", size);
+function focusPlace() {
+  const place = cities.find(
+    (c) => c.order < featured.length && "#" + encodeURIComponent(c.label.toLowerCase()) === location.hash,
+  );
+  if (!place) return;
+  following = false;
+  wheelZoom = null;
+  center = place.lon;
+  latitude = place.lat;
+  zoom = 3;
+  scale();
+  dirty = true;
+}
+window.addEventListener("hashchange", focusPlace);
 size();
+focusPlace();
 requestAnimationFrame(frame);

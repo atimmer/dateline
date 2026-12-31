@@ -8,6 +8,12 @@ Open `index.html` directly. No build, third-party requests, API keys, or locatio
 - Live time comes from the device. Update the device's time zone database when local laws change. The countdown gives one representative town for the next local midnight. January 1 takes priority during New Year.
 - Fireworks launch from mapped population centres during the first five minutes of January 1. Replay covers the nearest New Year at 1,200× from just before UTC+14 midnight to just after UTC−11 midnight. Replay bursts last a few real seconds. Pause, scrub, or return to live. Drag or scroll horizontally to pan. Pinch or scroll vertically to zoom around the pointer. On iOS Safari, the map cancels native touch scrolling from the start of a drag to prevent pull-to-refresh. The help dialog scrolls independently. Keyboard controls use arrows and +/−. Home restores tracking.
 
+## Finding Tonga
+
+[Open Tonga](https://dateline.24letters.com/#tonga) to center the map on Nuku’alofa. The overview labels the capital as Tonga and zooming in shows both names. Links also accept other featured labels in lowercase, such as `#auckland`. The crosshair returns to live tracking.
+
+For Pacific islands across 180°, the coastline comparison uses the nearest solar midnight to the island’s local midnight. This keeps the moving red outline visible even when the island’s UTC offset and longitude have opposite signs.
+
 ## Map sources and regeneration
 
 - [NASA Earth Observatory Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/), Joshua Stevens, using Suomi NPP VIIRS data from Miguel Román, NASA GSFC. `earth.jpg` is the [3600 × 1800 image](https://assets.science.nasa.gov/dynamicimage/assets/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_01deg.jpg?w=3600&h=1800&fit=clip).

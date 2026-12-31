@@ -33,6 +33,21 @@ with sync_playwright() as pw:
         assert page.inner_text("#city") == city, utc
         assert page.inner_text("#countdown") == "00:00:02", utc
 
+    # Tonga and Fiji must both be labelled when Suva is next in line.
+    page.evaluate("""() => {
+        window.drawn = new Set();
+        const text = ctx.fillText.bind(ctx);
+        ctx.fillText = (label, ...args) => { drawn.add(label); text(label, ...args); };
+    }""")
+    set_time("2026-12-31T11:00:00.920")
+    assert page.evaluate("drawn.has('Tonga') && drawn.has('Suva')")
+    assert page.evaluate("celebrating.some(c => c.zone.name === 'Pacific/Tongatapu')")
+    page.evaluate("location.hash = 'tonga'")
+    page.wait_for_function("""drawn.has("Nuku'alofa, Tonga")""", timeout=2500)
+    assert page.evaluate("Math.abs(center + 175.22) < 0.01 && Math.abs(latitude + 21.14) < 0.01")
+    assert page.evaluate("sparks.getImageData(w/2-35,h/2-50,70,50).data.some(x => x > 100)")
+    page.click("#reset")
+
     set_time("2026-12-31T23:00:00.780")
     assert page.evaluate("celebrating.some(c => c.name === 'Amsterdam')")
     assert page.evaluate("sparks.getImageData(0,0,w,h).data.some(x => x > 100)")
