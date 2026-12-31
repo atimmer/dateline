@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#070e19" />
+    <meta
+      name="description"
+      content="Watch midnight move across the world in real time, with fireworks as cities welcome the new year."
+    />
+    <title>Dateline · Midnight around the world</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="preload" as="image" href="earth.jpg" />
+    <script defer src="map.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <canvas
+        id="earth"
+        tabindex="0"
+        aria-label="World map showing local midnight in red. Drag or use arrow keys to pan, plus and minus to zoom."
+      ></canvas>
+      <canvas id="sky" aria-hidden="true"></canvas>
+      <div id="dates">
+        <div id="before"></div>
+        <div id="after"></div>
+      </div>
+      <header>
+        <h1><img src="icon.svg" width="38" height="38" alt="" />Dateline</h1>
+        <div id="timebar">
+          <span id="status">Live</span>
+          <span id="clock"></span><span class="utc">UTC</span>
+        </div>
+        <button id="info" class="icon" aria-label="About Dateline" title="About Dateline">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11v5m0-9v.4" />
+          </svg>
+        </button>
+        <button id="full" class="icon" aria-label="Full screen" title="Full screen">
+          <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5" /></svg>
+        </button>
+      </header>
+      <aside aria-label="Map controls">
+        <button id="plus" class="icon" aria-label="Zoom in" title="Zoom in">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
+        </button>
+        <button id="minus" class="icon" aria-label="Zoom out" title="Zoom out">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+        </button>
+        <button id="reset" class="icon" aria-label="Center on midnight" title="Center on midnight">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="7" />
+            <path d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+            <circle cx="12" cy="12" r="1" />
+          </svg>
+        </button>
+      </aside>
+      <footer>
+        <section id="next">
+          <div><span class="overline" id="caption">Next midnight</span><strong id="city"></strong></div>
+          <span id="countdown"></span>
+        </section>
+        <button id="play" class="pill">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M10 1v4M3.6 3.6l3 3M1 10h4m-1.4 6.4 3-3M10 19v-4m6.4-11.4-3 3M15 10h4m-2.6 6.4-3-3M19 15v7m-3.5-3.5h7"
+            />
+          </svg>
+          New Year replay
+          <svg class="triangle"><path d="M6 4v16l13-8Z" /></svg>
+        </button>
+        <section id="controls" hidden>
+          <button id="pause" class="icon" aria-label="Pause replay">
+            <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+          </button>
+          <input
+            id="seek"
+            aria-label="New Year replay time"
+            type="range"
+            min="0"
+            max="1"
+            step="0.0001"
+            value="0"
+          />
+          <button id="live" class="pill">Back to live</button>
+        </section>
+      </footer>
+    </main>
+    <dialog>
+      <button id="close" class="icon" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6" /></svg>
+      </button>
+      <h2>Following midnight</h2>
+      <p>
+        The red line follows the start of a new day. Over land it steps along local time zone borders. In open
+        water it moves smoothly with longitude. The fixed International Date Line is a separate boundary.
+      </p>
+      <p>
+        Fireworks light up towns and cities as their clocks reach January 1. Replay the crossing from
+        Kiritimati to American Samoa in just over a minute.
+      </p>
+      <p>Drag to pan and pinch or scroll to zoom. Use the crosshair to find midnight again.</p>
+      <small
+        >Night imagery by
+        <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/"
+          >NASA Earth Observatory</a
+        >, Joshua Stevens, using Suomi NPP VIIRS data from Miguel Román, NASA GSFC. Places and borders by
+        <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Time zones from
+        <a href="https://github.com/evansiroky/timezone-boundary-builder">Timezone Boundary Builder</a>, ©
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).
+        <a href="https://github.com/atimmer/dateline">Source and data</a>.</small
+      >
+    </dialog>
+  </body>
+</html>
