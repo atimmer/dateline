@@ -466,7 +466,16 @@ function pan(dx, dy) {
   dirty = true;
 }
 const fingers = new Map();
-document.querySelector("main").addEventListener("pointerdown", () => (wheelZoom = null));
+const surface = document.querySelector("main");
+// iOS Safari can start pull-to-refresh even on a fixed, non-scrolling page.
+// Reserve canvas touches from the start. Buttons still need
+// native taps and the range input needs its own drag handling.
+function preventPageDrag(event) {
+  if (event.cancelable && event.target !== $("seek")) event.preventDefault();
+}
+canvas.addEventListener("touchstart", preventPageDrag, { passive: false });
+surface.addEventListener("touchmove", preventPageDrag, { passive: false, capture: true });
+surface.addEventListener("pointerdown", () => (wheelZoom = null));
 canvas.onpointerdown = (e) => {
   canvas.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, e);
@@ -488,9 +497,7 @@ canvas.onpointermove = (e) => {
     );
   }
 };
-// Own the whole map surface, including its floating controls. The help
-// dialog is outside main and can still scroll on small screens.
-document.querySelector("main").addEventListener(
+surface.addEventListener(
   "wheel",
   (e) => {
     e.preventDefault();

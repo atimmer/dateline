@@ -6,7 +6,7 @@ Open `index.html` directly. No build, third-party requests, API keys, or locatio
 
 - Red follows the moving midnight boundary. Over open water it travels west at 15° per hour. On land and in territorial waters it follows the date in each browser-provided IANA time zone, including fractional offsets. Boundaries across the fixed International Date Line are excluded. Small islands and enclaves can have separate outlines. This is a simplified visualisation, not a navigation tool.
 - Live time comes from the device. Update the device's time zone database when local laws change. The countdown gives one representative town for the next local midnight. January 1 takes priority during New Year.
-- Fireworks launch from mapped population centres during the first five minutes of January 1. Replay covers the nearest New Year at 1,200× from just before UTC+14 midnight to just after UTC−11 midnight. Replay bursts last a few real seconds. Pause, scrub, or return to live. Drag or scroll horizontally to pan. Pinch or scroll vertically to zoom around the pointer. The map captures gestures across the viewport, while the help dialog scrolls independently. Keyboard controls use arrows and +/−. Home restores tracking.
+- Fireworks launch from mapped population centres during the first five minutes of January 1. Replay covers the nearest New Year at 1,200× from just before UTC+14 midnight to just after UTC−11 midnight. Replay bursts last a few real seconds. Pause, scrub, or return to live. Drag or scroll horizontally to pan. Pinch or scroll vertically to zoom around the pointer. On iOS Safari, the map cancels native touch scrolling from the start of a drag to prevent pull-to-refresh. The help dialog scrolls independently. Keyboard controls use arrows and +/−. Home restores tracking.
 
 ## Map sources and regeneration
 
@@ -24,4 +24,4 @@ uv run --with shapely==2.2.0 --with pyshp==3.2.1 /path/to/dateline/build_map.py
 
 ## Verification
 
-With Chrome installed, run `uv run --with playwright smoke_test.py` from the checkout. Append the published URL to test Pages instead. The test sets a simulated clock in a temporary browser, checks the countdown across six offsets and the five-minute fireworks window, verifies wheel capture over the map and its controls, and exercises replay controls at phone width.
+With Chrome installed, run `uv run --with playwright smoke_test.py` from the checkout. Append the published URL to test Pages instead. The test sets a simulated clock in a temporary browser, checks the countdown across six offsets and the five-minute fireworks window, checks wheel capture and vertical touch drags while monitoring the header and viewport, and exercises replay controls at phone width.

@@ -8,7 +8,7 @@ url = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).with_name("index.html
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome")
-    page = browser.new_page(viewport={"width": 1366, "height": 768})
+    page = browser.new_page(has_touch=True, viewport={"width": 1366, "height": 768})
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
@@ -57,6 +57,24 @@ with sync_playwright() as pw:
     assert page.evaluate("captured.every(Boolean) && !scrollX && !scrollY")
     page.click("#reset")
     page.set_viewport_size({"width": 390, "height": 844})
+    # A final scrollY of zero can hide a pull-to-refresh bounce. Check
+    # cancellation and the viewport while a real touch drag is in flight.
+    page.evaluate("""() => {
+        window.moves = [];
+        const top = document.querySelector("header").getBoundingClientRect().top;
+        for (const type of ["touchstart", "touchmove"]) {
+            document.addEventListener(type, e => moves.push(e.defaultPrevented &&
+                !scrollY && !visualViewport.offsetTop &&
+                document.querySelector("header").getBoundingClientRect().top === top));
+        }
+    }""")
+    touch = page.context.new_cdp_session(page)
+    for kind, y in [("Start", 520), ("Move", 400), ("Move", 260), ("Move", 460), ("End", None)]:
+        touch.send("Input.dispatchTouchEvent", {
+            "type": "touch" + kind,
+            "touchPoints": [] if y is None else [{"x": 180, "y": y}],
+        })
+    assert page.evaluate("moves.length >= 3 && moves.every(Boolean) && !following")
     page.click("#play")
     page.click("#pause")
     page.locator("#seek").press("Home")
