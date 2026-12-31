@@ -7,6 +7,12 @@
   --edge: clamp(20px, 3vw, 60px);
   --red: #ff494f;
 }
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 body {
   margin: 0;
   color: #f6f8fc;
@@ -17,6 +23,9 @@ main {
   inset: 0;
   overflow: hidden;
   isolation: isolate;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 canvas,
 main::after {
@@ -40,7 +49,6 @@ main::after {
 }
 #earth {
   z-index: -3;
-  touch-action: none;
   cursor: grab;
 }
 #earth:active {
@@ -292,6 +300,7 @@ footer {
   width: clamp(100px, 19vw, 420px);
 }
 dialog {
+  overscroll-behavior: contain;
   width: min(430px, 91vw);
   padding: 30px;
   border-radius: 22px;

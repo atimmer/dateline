@@ -25,7 +25,6 @@ let w,
   latitude = 12,
   following = true;
 let dirty = true,
-  lastDraw = -1,
   now = Date.now(),
   replay = null;
 const xFor = (lon) => w / 2 + wrap(lon - center) * sx;
@@ -177,6 +176,7 @@ function updateTime() {
   );
 }
 function size() {
+  wheelZoom = null;
   w = innerWidth;
   h = innerHeight;
   dpr = Math.min(devicePixelRatio, 2);
@@ -271,20 +271,20 @@ function drawLine() {
   seaLine.lineTo(mid, 90);
   copies(ctx, (c) => {
     c.lineCap = c.lineJoin = "round";
-    for (const [width, color] of [
+    const strokes = [
       [16, "#ff273511"],
       [8, "#ff33442a"],
       [4, "#ff243e77"],
       [2.2, "#ff4048"],
       [0.75, "#ffaf92"],
-    ]) {
-      c.lineWidth = width / sx;
-      c.strokeStyle = color;
-      c.stroke(line);
-      c.save();
-      c.clip(ocean, "evenodd");
-      c.stroke(seaLine);
-      c.restore();
+    ];
+    for (const path of [line, seaLine]) {
+      if (path === seaLine) c.clip(ocean, "evenodd");
+      for (const [width, color] of strokes) {
+        c.lineWidth = width / sx;
+        c.strokeStyle = color;
+        c.stroke(path);
+      }
     }
   });
 }
@@ -436,7 +436,10 @@ function fireworks() {
     sparks.restore();
   }
 }
+let wheelZoom = null;
+const limitZoom = (value) => clamp(value, Math.min(1, w / 360 / (h / 215)), 7);
 function reset() {
+  wheelZoom = null;
   following = true;
   latitude = 12;
   zoom = 1;
@@ -446,7 +449,7 @@ function reset() {
 function magnify(factor, x = w / 2, y = h / 2) {
   const lon = center + (x - w / 2) / sx,
     lat = latitude - (y - h / 2) / sy;
-  zoom = clamp(zoom * factor, Math.min(1, w / 360 / (h / 215)), 7);
+  zoom = limitZoom(zoom * factor);
   scale();
   center = wrap(lon - (x - w / 2) / sx);
   latitude = lat + (y - h / 2) / sy;
@@ -455,6 +458,7 @@ function magnify(factor, x = w / 2, y = h / 2) {
   dirty = true;
 }
 function pan(dx, dy) {
+  wheelZoom = null;
   following = false;
   center = wrap(center - dx / sx);
   latitude += dy / sy;
@@ -462,6 +466,7 @@ function pan(dx, dy) {
   dirty = true;
 }
 const fingers = new Map();
+document.querySelector("main").addEventListener("pointerdown", () => (wheelZoom = null));
 canvas.onpointerdown = (e) => {
   canvas.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, e);
@@ -475,6 +480,7 @@ canvas.onpointermove = (e) => {
   if (fingers.size === 2) {
     const other = [...fingers.values()].find((p) => p !== e);
     const dist = (p) => Math.hypot(other.clientX - p.clientX, other.clientY - p.clientY);
+    pan((e.clientX - last.clientX) / 2, (e.clientY - last.clientY) / 2);
     magnify(
       dist(e) / Math.max(1, dist(last)),
       (other.clientX + e.clientX) / 2,
@@ -482,13 +488,44 @@ canvas.onpointermove = (e) => {
     );
   }
 };
-canvas.onwheel = (e) => {
-  e.preventDefault();
-  magnify(Math.exp(-e.deltaY * 0.002), e.clientX, e.clientY);
-};
+// Own the whole map surface, including its floating controls. The help
+// dialog is outside main and can still scroll on small screens.
+document.querySelector("main").addEventListener(
+  "wheel",
+  (e) => {
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1;
+    if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      pan(-e.deltaX * unit, -e.deltaY * unit);
+      return;
+    }
+    const factor = Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.002));
+    const target = limitZoom((wheelZoom?.target ?? zoom) * factor);
+    if (target === zoom) {
+      wheelZoom = null;
+      return;
+    }
+    wheelZoom = { target, x: e.clientX, y: e.clientY, last: wheelZoom?.last ?? performance.now() };
+  },
+  { passive: false },
+);
+
+function stepZoom(t) {
+  const { target, x, y, last } = wheelZoom;
+  const finish = reduced.matches || Math.abs(target - zoom) < 0.001;
+  const fraction = finish ? 1 : 1 - Math.exp(-Math.max(t - last, 1) / 50);
+  magnify((target / zoom) ** fraction, x, y);
+  wheelZoom.last = t;
+  if (finish) wheelZoom = null;
+}
 canvas.ondblclick = (e) => magnify(1.7, e.clientX, e.clientY);
 canvas.onkeydown = (e) => {
   const move = { ArrowRight: [-45, 0], ArrowLeft: [45, 0], ArrowUp: [0, 45], ArrowDown: [0, -45] }[e.key];
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (move || ["+", "=", "-", "Home"].includes(e.key)) {
+    e.preventDefault();
+    wheelZoom = null;
+  }
   if (move) pan(...move);
   if (e.key === "+" || e.key === "=") magnify(1.5);
   if (e.key === "-") magnify(1 / 1.5);
@@ -544,20 +581,15 @@ $("live").onclick = () => {
 };
 let skyActive = false;
 function frame(t) {
+  if (wheelZoom) stepZoom(t);
   if (replay) {
     if (!replay.paused) now += Math.min(100, t - replay.last) * 1200;
     replay.last = t;
     $("seek").value = (now - replay.start) / replay.duration;
     if (now >= replay.start + replay.duration) $("live").click();
   } else now = Date.now();
-  if (
-    dirty ||
-    (replay && !replay.paused
-      ? t - lastDraw > 50
-      : Math.floor(now / 1000) !== Math.floor(lastDrawTime / 1000))
-  ) {
+  if (dirty || (replay && !replay.paused) || Math.floor(now / 1000) !== Math.floor(lastDrawTime / 1000)) {
     render();
-    lastDraw = t;
     lastDrawTime = now;
   }
   if (skyActive || celebrating.length) fireworks();

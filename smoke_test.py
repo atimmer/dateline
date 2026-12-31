@@ -40,6 +40,22 @@ with sync_playwright() as pw:
         set_time(utc)
         assert page.evaluate("celebrating.length === 0")
 
+    # Scrolls over both canvas and overlay must stay inside the app.
+    page.evaluate("""() => {
+        window.captured = [];
+        window.addEventListener("wheel", e => captured.push(e.defaultPrevented));
+    }""")
+    page.mouse.move(400, 350)
+    page.mouse.wheel(0, -180)
+    page.wait_for_function("zoom > 1.3 && !wheelZoom", timeout=2500)
+    before = page.evaluate("center")
+    page.mouse.wheel(100, 0)
+    page.wait_for_function("start => center !== start", arg=before, timeout=2500)
+    page.hover("#plus")
+    page.mouse.wheel(0, 100)
+    page.wait_for_function("captured.length === 3", timeout=2500)
+    assert page.evaluate("captured.every(Boolean) && !scrollX && !scrollY")
+    page.click("#reset")
     page.set_viewport_size({"width": 390, "height": 844})
     page.click("#play")
     page.click("#pause")
@@ -51,4 +67,4 @@ with sync_playwright() as pw:
     assert page.evaluate("replay === null && following")
     assert not errors, errors
     browser.close()
-    print("Midnight, fireworks, and replay checks passed.")
+    print("Midnight, fireworks, scrolling, and replay checks passed.")
