@@ -21,6 +21,19 @@ with sync_playwright() as pw:
         page.wait_for_function("time => document.getElementById('clock').textContent === time",
                                arg=utc[11:19], timeout=3000)
 
+    # The daylight texture is centered on solar noon, with north at the top.
+    set_time("2027-03-20T12:00:00")
+    assert page.evaluate("Math.abs(sunPosition(now).lon) < 3")
+    assert page.evaluate("""() => {
+        const alpha = x => tint.getImageData(x, light.height / 2, 1, 1).data[3];
+        return alpha(0) === 0 && alpha(light.width / 2) > 0;
+    }""")
+    for utc, north in [("2027-06-21T00:00:00", True), ("2027-12-21T00:00:01", False)]:
+        set_time(utc)
+        assert page.evaluate("Math.abs(sunPosition(now).lon) > 177")
+        assert page.evaluate("tint.getImageData(0, 0, 1, 1).data[3] > 0") == north
+        assert page.evaluate("tint.getImageData(0, light.height - 1, 1, 1).data[3] > 0") != north
+
     for utc, city in [
         ("2026-12-31T09:59:58", "Kiritimati"),
         ("2026-12-31T10:14:58", "Waitangi"),
@@ -100,4 +113,4 @@ with sync_playwright() as pw:
     assert page.evaluate("replay === null && following")
     assert not errors, errors
     browser.close()
-    print("Midnight, fireworks, scrolling, and replay checks passed.")
+    print("Daylight, midnight, fireworks, scrolling, and replay checks passed.")

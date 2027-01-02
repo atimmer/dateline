@@ -239,6 +239,66 @@ function drawBase() {
     c.stroke();
   });
 }
+// NOAA's fractional-year approximation. Longitude is east-positive in
+// degrees, declination is in radians. Use the same clock as the replay.
+const rad = Math.PI / 180;
+function sunPosition(time) {
+  const year = new Date(time).getUTCFullYear();
+  const start = Date.UTC(year, 0, 1);
+  const phase = (2 * Math.PI * (time - start - day / 2)) / (Date.UTC(year + 1, 0, 1) - start);
+  const cos = (n) => Math.cos(n * phase),
+    sin = (n) => Math.sin(n * phase);
+  const minutes =
+    229.18 * (0.000075 + 0.001868 * cos(1) - 0.032077 * sin(1) - 0.014615 * cos(2) - 0.040849 * sin(2));
+  const declination =
+    0.006918 -
+    0.399912 * cos(1) +
+    0.070257 * sin(1) -
+    0.006758 * cos(2) +
+    0.000907 * sin(2) -
+    0.002697 * cos(3) +
+    0.00148 * sin(3);
+  return { lon: wrap(180 + meridian(time) - minutes / 4), declination };
+}
+
+// Paint one translucent world centered on solar noon, then slide it across
+// the map. Only the seasonal tilt changes the shape of the twilight band.
+const light = document.createElement("canvas");
+light.width = 720;
+light.height = 360;
+const tint = light.getContext("2d");
+const pixels = tint.createImageData(light.width, light.height);
+const hours = Array.from({ length: light.width }, (_, x) => Math.cos(((x + 0.5) / 2 - 180) * rad));
+let lastTilt;
+function drawDaylight() {
+  const { lon, declination } = sunPosition(now);
+  if (lastTilt === undefined || Math.abs(declination - lastTilt) > 0.0003) {
+    lastTilt = declination;
+    let i = 0;
+    for (let y = 0; y < light.height; y++) {
+      const lat = (90 - (y + 0.5) / 2) * rad;
+      const a = Math.sin(lat) * Math.sin(declination);
+      const b = Math.cos(lat) * Math.cos(declination);
+      for (const cosine of hours) {
+        const elevation = a + b * cosine; // sine of solar elevation
+        const fade = clamp((elevation + 0.1) / 0.21, 0, 1);
+        const daylight = fade * fade * (3 - 2 * fade);
+        const gold = Math.max(0, 1 - (elevation / 0.115) ** 2) ** 2;
+        pixels.data[i++] = 70 + 92 * gold;
+        pixels.data[i++] = 111 + 13 * gold;
+        pixels.data[i++] = 147 - 50 * gold;
+        pixels.data[i++] = 255 * daylight * (0.19 + 0.09 * elevation);
+      }
+    }
+    tint.putImageData(pixels, 0, 0);
+  }
+  const width = 360 * sx;
+  const left = xFor(lon) - width / 2;
+  for (const x of [left - width, left, left + width]) {
+    if (x + width > 0 && x < w) ctx.drawImage(light, x, yFor(90), width, 180 * sy);
+  }
+}
+
 // Keep the moving solar meridian out of civil zones. Close the gap at
 // each shoreline only where the dates on its two sides disagree.
 function boundary() {
@@ -382,6 +442,7 @@ function render() {
   }
   if (dirty) drawBase();
   ctx.drawImage(base, 0, 0, w, h);
+  drawDaylight();
   drawLine();
   drawLabels();
   $("clock").textContent = clock(now);
